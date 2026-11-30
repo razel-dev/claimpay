@@ -76,6 +76,7 @@ jobs:
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 12
 
     defaults:
       run:
@@ -86,6 +87,12 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          submodules: recursive
+
+      - name: Install Foundry for Anvil
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -100,5 +107,22 @@ jobs:
       - name: Run lint
         run: npm run lint
 
-      - name: Build frontend
-        run: npm run build
+      - name: Paiement local depuis Chromium avec deux comptes Anvil
+        shell: bash
+        run: |
+          set -euo pipefail
+          anvil --host 127.0.0.1 --port 8545 --chain-id 31337 --silent &
+          anvil_pid=$!
+          trap 'kill "$anvil_pid" 2>/dev/null || true' EXIT
+          for i in {1..40}; do
+            if [[ "$(cast chain-id --rpc-url http://127.0.0.1:8545 2>/dev/null)" == 31337 ]]; then break; fi
+            sleep 0.25
+          done
+          bash ../scripts/local-deploy.sh
+          npm run build
+          if command -v google-chrome >/dev/null; then
+            export CHROME_BIN="$(command -v google-chrome)"
+          else
+            npx --no-install playwright-core install chromium
+          fi
+          npm run e2e:local
