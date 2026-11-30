@@ -107,6 +107,19 @@ export class ClaimPayService {
     return this.exclusive(async () => {
       const wallet = this.bindWallet();
       this.invalidateSession();
+      if (!(await this.isAnvil(wallet))) {
+        try {
+          await wallet.request({
+            method: 'wallet_switchEthereumChain', params: [{ chainId: toQuantity(ANVIL_CHAIN_ID) }],
+          });
+        } catch (error) {
+          if ((error as { code?: number } | null)?.code === 4902) {
+            throw new ClaimPayError('Ajoutez Anvil local dans le portefeuille (RPC http://127.0.0.1:8545, chaîne 31337), puis reconnectez-vous.');
+          }
+          throw error;
+        }
+      }
+      // La bascule acceptée peut avoir émis chainChanged et invalidé le signal précédent.
       const beforePrompt = this.cancellation.signal;
       await this.requireAnvil(wallet);
       this.assertActive(beforePrompt);
@@ -344,9 +357,13 @@ export class ClaimPayService {
     this.sessionState.set(null);
   };
 
-  private async requireAnvil(wallet: Wallet): Promise<void> {
+  private async isAnvil(wallet: Wallet): Promise<boolean> {
     const chainId: unknown = await wallet.request({ method: 'eth_chainId' });
-    if (typeof chainId !== 'string' || !/^0x[0-9a-f]+$/i.test(chainId) || BigInt(chainId) !== BigInt(ANVIL_CHAIN_ID)) {
+    return typeof chainId === 'string' && /^0x[0-9a-f]+$/i.test(chainId) && BigInt(chainId) === BigInt(ANVIL_CHAIN_ID);
+  }
+
+  private async requireAnvil(wallet: Wallet): Promise<void> {
+    if (!(await this.isAnvil(wallet))) {
       throw new ClaimPayError('Sélectionnez le réseau local Anvil (chaîne 31337) dans votre portefeuille.');
     }
   }
