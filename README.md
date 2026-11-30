@@ -22,7 +22,7 @@ L’accord devient `Completed` lorsque tous les jalons sont payés ou remboursé
 
 ### Frontend
 
-Le dossier `frontend/` contient actuellement un squelette React/Vite. La cible du MVP est une interface **Angular et TypeScript** connectée au wallet et au contrat ; cette migration n’est pas encore livrée.
+Le [front Angular et TypeScript](frontend/README.md) permet de connecter deux comptes de test à Anvil pour financer, soumettre et payer un premier jalon. Le [guide de démo locale](frontend/README.md) décrit le démarrage et les soldes attendus. Le règlement des litiges existe dans le contrat mais n’est pas encore pilotable depuis cette première interface.
 
 ### ABI de ClaimPay pour le front
 
@@ -37,7 +37,7 @@ bash scripts/claimpay-abi.sh --write  # régénère le JSON après une modificat
 
 Ne pas éditer ce JSON à la main. Si l’interface change, relire le diff du JSON, adapter les appels concernés et soumettre le tout dans la même PR. La CI exécute `--check` et refuse un fichier absent ou différent. Elle ne garantit pas que le comportement métier ou l’ordre des valeurs d’un enum n’a pas changé : ces points relèvent des tests Solidity.
 
-Pour le futur front Angular, importer ce JSON comme donnée statique. Deux points propres à ClaimPay :
+Le front Angular importe ce JSON comme donnée statique. Deux points propres à ClaimPay :
 
 * `approve` pour autoriser le dépôt appartient au **contrat du jeton ERC-20** ; `approveMilestone` pour payer un jalon appartient à **ClaimPay**. Le front appellera deux adresses distinctes.
 * Pour une proposition amiable, lire `exists` dans `getSettlementProposal` : `PayProvider` vaut `0` et reste une issue valide. Transmettre l’issue affichée à `acceptSettlement`, sans la remplacer par une valeur par défaut.
