@@ -41,7 +41,7 @@ let browser;
 const errors = [];
 const writes = [];
 const lower = v => String(v).toLowerCase();
-async function openWallet(account) {
+async function openWallet(account, mode = 'local') {
   const page = await browser.newPage({viewport:{width:1280,height:900}});
   page.setDefaultTimeout(35000);
   page.on('pageerror', e => errors.push(e.message));
@@ -60,15 +60,42 @@ async function openWallet(account) {
     assert.ok(reads.includes(method), 'RPC hors périmètre : '+method);
     return rpc.send(method, params);
   });
-  await page.addInitScript(() => {
+  await page.addInitScript(mode => {
     const events = new EventTarget();
-    window.ethereum = {request: args => window.claimpayTestRpc(args),
+    let chain = mode === 'local' ? '0x7a69' : '0xaa36a7';
+    window.walletCalls = [];
+    window.ethereum = {request: async args => {
+      window.walletCalls.push(args);
+      if (args.method === 'eth_chainId') return chain;
+      if (args.method === 'wallet_switchEthereumChain') {
+        if (mode === 'refused' || mode === 'unknown') {
+          throw Object.assign(new Error('Switch refused'), {code:mode === 'refused' ? 4001 : 4902});
+        }
+        if (mode !== 'unchanged') {
+          chain = args.params[0].chainId;
+          events.dispatchEvent(new Event('chainChanged'));
+        }
+        return null;
+      }
+      return window.claimpayTestRpc(args);
+    },
       on: (event, listener) => events.addEventListener(event, listener),
       removeListener: (event, listener) => events.removeEventListener(event, listener)};
-  });
+  }, mode);
   await page.goto(url);
   await page.getByTestId('connect-wallet').click();
-  await page.getByTestId('wallet-account').waitFor();
+  const failure = {refused:/refusée/i,unknown:/Ajoutez Anvil/i,unchanged:/Sélectionnez le réseau/i}[mode];
+  if (failure) await page.getByTestId('error').filter({hasText:failure}).waitFor();
+  else await page.getByTestId('wallet-account').waitFor();
+  const calls = await page.evaluate(() => window.walletCalls);
+  assert.deepEqual(calls.filter(c => c.method === 'wallet_switchEthereumChain').map(c => c.params),
+    mode === 'local' ? [] : [[{chainId:'0x7a69'}]]);
+  assert.equal(calls.some(c => c.method === 'eth_sendTransaction'), false);
+  assert.equal(calls.some(c => c.method === 'eth_requestAccounts'), !failure);
+  if (mode === 'switch') {
+    const sequence = calls.map(c => c.method);
+    assert.deepEqual(sequence.slice(0,4), ['eth_chainId','wallet_switchEthereumChain','eth_chainId','eth_requestAccounts']);
+  }
   return page;
 }
 async function status(page, id, value) {
@@ -81,7 +108,8 @@ async function loadAgreement(page,id) {
 }
 try {
   browser = await chromium.launch({headless:true, executablePath: process.env.CHROME_BIN || undefined});
-  const c = await openWallet(client);
+  for (const mode of ['refused','unknown','unchanged']) await (await openWallet(client, mode)).close();
+  const c = await openWallet(client,'switch');
   await c.getByTestId('provider-address').fill(provider);
   await c.getByTestId('milestone-description').fill('Maquette de démonstration');
   await c.getByTestId('milestone-amount').fill('100');

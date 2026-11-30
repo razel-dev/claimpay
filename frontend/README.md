@@ -32,6 +32,8 @@ Le script affiche les adresses du client, du prestataire et des contrats ; il cr
 
 ## Scénario à deux rôles
 
+Si le portefeuille utilise un autre réseau, **Connecter le portefeuille** demande de passer à Anvil local. Accepter le changement de réseau, puis autoriser le compte de démonstration. La connexion n’envoie aucune transaction. Si le réseau est inconnu, l’ajouter avec les paramètres ci-dessus avant de réessayer. Un refus interrompt la connexion.
+
 | Étape dans l’interface | Client | Contrat | Prestataire |
 |---|---:|---:|---:|
 | État initial | 1 000 | 0 | 0 |
