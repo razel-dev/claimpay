@@ -20,6 +20,12 @@ La blockchain ne sait pas si la maquette répond au besoin. Ce jugement appartie
 
 Cette consultation ne crée pas d’accord et ne demande aucune transaction. Sans portefeuille, on peut aussi consulter directement la [transaction de paiement sur Sepolia Etherscan](https://sepolia.etherscan.io/tx/0x36646802b33f646a287fa312b386b5e241337c5b176bb51db06f7a832b0a2096).
 
+## Comprendre le parcours d’un paiement
+
+Le client [autorise le montant](docs/SMART_CONTRACT.md#autoriser), puis [finance l’accord](docs/SMART_CONTRACT.md#creer). Le prestataire [soumet la livraison](docs/SMART_CONTRACT.md#soumettre) sans être payé à cette étape. Si le client accepte, il [valide et paie](docs/SMART_CONTRACT.md#payer) depuis l’interface V1.
+
+Si le client refuse la livraison, le contrat permet de [contester le jalon](docs/SMART_CONTRACT.md#contester). Ce parcours existe dans le contrat ; son intégration à l’interface est envisagée pour la V2. Chaque fiche du guide indique qui agit, ce qui arrive aux fonds et quelle méthode utiliser ensuite.
+
 ## Comment fonctionne le contrat ?
 
 **Les fonds sont déposés dans ClaimPay dès la création de l’accord.** Le client autorise d’abord ClaimPay à dépenser le jeton de paiement (`approve` sur le contrat du jeton). Puis `createAgreement` prélève le total des jalons. Autoriser ne déplace pas de fonds ; créer l’accord les place sous séquestre.

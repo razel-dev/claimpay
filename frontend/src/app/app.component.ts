@@ -54,6 +54,7 @@ export class AppComponent {
   protected readonly createReady = computed(() => this.enough() && this.providerValid()
     && this.description().trim().length > 0);
 
+  /** À chaque changement de session, efface les anciennes données puis recharge les lectures pertinentes. */
   constructor() {
     effect(() => {
       const session = this.web3.session();
@@ -80,19 +81,23 @@ export class AppComponent {
     });
   }
 
+  /** Identifie une session par réseau, contrat et compte. */
   private sessionKey(): string {
     const s = this.web3.session();
     return s ? `${s.chainId}:${s.claimPayAddress.toLowerCase()}:${s.account.toLowerCase()}` : '';
   }
 
+  /** Écarte les résultats d’une session ou d’une requête devenue obsolète. */
   private current(key: string, version: number): boolean {
     return !!key && key === this.sessionKey() && version === this.version;
   }
 
+  /** Produit le message à afficher quand une opération échoue. */
   private message(err: unknown): string {
     return err instanceof Error ? err.message : 'Action impossible. Vérifiez le portefeuille et la connexion au réseau de démonstration.';
   }
 
+  /** Encadre une action de l’écran pour éviter les doubles clics et afficher les erreurs. */
   private async run(job: () => Promise<void>): Promise<void> {
     if (this.busy()) return;
     this.pending.set(true);
@@ -102,6 +107,7 @@ export class AppComponent {
     finally { this.pending.set(false); }
   }
 
+  /** Connecte le portefeuille au réseau de démonstration ; aucun paiement. */
   protected connect(): void {
     void this.run(async () => {
       await this.web3.connect();
@@ -109,6 +115,7 @@ export class AppComponent {
     });
   }
 
+  /** Relit le plafond sans laisser une ancienne réponse écraser le résultat récent. */
   private async refreshAllowance(key: string): Promise<void> {
     const request = ++this.allowanceRequest;
     const current = () => key === this.sessionKey() && request === this.allowanceRequest;
@@ -126,6 +133,7 @@ export class AppComponent {
     }
   }
 
+  /** Étape 1 : demande l’autorisation du montant puis relit le plafond ; aucun dépôt. */
   protected authorize(): void {
     if (!this.web3.session() || !this.rawAmount()) return;
     void this.run(async () => {
@@ -138,6 +146,7 @@ export class AppComponent {
     });
   }
 
+  /** Étape 2 : demande le dépôt puis affiche l’accord identifié dans le reçu. */
   protected create(): void {
     if (!this.web3.session() || !this.createReady()) return;
     void this.run(async () => {
@@ -155,6 +164,7 @@ export class AppComponent {
     });
   }
 
+  /** Charge l’accord saisi et le solde du prestataire, sans transaction. */
   protected load(): void {
     const id = this.lookupId().trim();
     if (!this.web3.session() || !/^[1-9][0-9]*$/.test(id)) return;
@@ -169,6 +179,7 @@ export class AppComponent {
     });
   }
 
+  /** Tente de relire la fiche sans transformer un échec de lecture en échec de paiement. */
   private async restoreAgreement(id: string, key: string, version: number): Promise<void> {
     try { await this.fetchAgreement(id, key, version); }
     catch (err) {
@@ -180,6 +191,7 @@ export class AppComponent {
     }
   }
 
+  /** Actualise la fiche puis le solde total du prestataire pour la session courante. */
   private async fetchAgreement(id: string, key: string, version: number): Promise<void> {
     this.readingNote.set('');
     const agreement = await this.web3.readAgreement(id);
@@ -195,6 +207,7 @@ export class AppComponent {
     }
   }
 
+  /** Étapes 3 et 4 : soumettre côté prestataire ou payer côté client, puis relire la fiche. */
   protected act(index: number, action: 'submit' | 'pay'): void {
     const agreement = this.agreement();
     if (!agreement || !this.web3.session()) return;
@@ -209,9 +222,13 @@ export class AppComponent {
     });
   }
 
+  /** Vérifie que l’identifiant saisi est un entier positif. */
   protected validId(): boolean { return /^[1-9][0-9]*$/.test(this.lookupId().trim()); }
+  /** Traduit l’état global de l’accord pour l’affichage. */
   protected agreementLabel(status: number): string { return ['Actif', 'Terminé'][status] ?? 'Statut inconnu'; }
+  /** Traduit l’état du jalon, y compris les issues sans action disponible dans la V1. */
   protected milestoneLabel(status: number): string { return ['En attente', 'Soumis', 'Contesté', 'Payé', 'Remboursé'][status] ?? 'Statut inconnu'; }
+  /** Nomme l’action associée à la transaction affichée. */
   protected txLabel(action: string): string {
     return ({ approve: 'Autorisation mUSDC', create: 'Création d’accord', submit: 'Soumission du jalon', pay: 'Paiement du jalon' } as Record<string, string>)[action] ?? 'Transaction';
   }

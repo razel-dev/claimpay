@@ -69,6 +69,7 @@ interface ConnectedContext {
 
 class ClaimPayError extends Error {}
 
+/** Convertit un montant affiché en unités brutes du jeton à six décimales. */
 export function parseTokenAmount(value: string): bigint {
   const normalized = value.trim().replace(',', '.').replace(/^0+(?=\d)/, '');
   if (!/^\d+(?:\.\d{1,6})?$/.test(normalized)) {
@@ -82,6 +83,7 @@ export function parseTokenAmount(value: string): bigint {
   return amount;
 }
 
+/** Convertit les unités brutes du contrat en montant lisible. */
 export function formatTokenAmount(value: bigint): string {
   return formatUnits(value, TOKEN_DECIMALS);
 }
@@ -104,6 +106,7 @@ export class ClaimPayService {
   private cancellation = new AbortController();
   private readonly walletEvents = ['accountsChanged', 'chainChanged', 'disconnect'] as const;
 
+  /** Prépare la session V1 : réseau, compte, contrats et jeton. Ne signe aucun paiement. */
   async connect(): Promise<void> {
     return this.exclusive(async () => {
       const wallet = this.bindWallet();
@@ -155,24 +158,29 @@ export class ClaimPayService {
     });
   }
 
+  /** Compare une adresse au compte connecté pour présenter les actions de son rôle. */
   isAccount(account: string): boolean {
     return this.session()?.account.toLowerCase() === account.toLowerCase();
   }
 
+  /** Charge un accord et ses jalons sans demander de transaction. */
   async readAgreement(id: string | bigint): Promise<ClaimPayAgreement> {
     return this.read((context) => this.getAgreement(context, agreementId(id)));
   }
 
+  /** Lit le solde total en mUSDC de l’adresse, pas le montant reçu pour un seul accord. */
   async readBalance(account?: string): Promise<bigint> {
     return this.read((context) => this.balance(
       context, account === undefined ? context.session.account : address(account),
     ));
   }
 
+  /** Lit le plafond que le client a accordé à ClaimPay ; ce n’est pas un dépôt. */
   async readAllowance(): Promise<bigint> {
     return this.read((context) => this.allowance(context));
   }
 
+  /** Étape 1 : autorise le montant sur le jeton. Après confirmation, passer à createAgreement. */
   async approveToken(amount: string): Promise<void> {
     return this.write(async (context) => {
       const units = parseTokenAmount(amount);
@@ -181,6 +189,7 @@ export class ClaimPayService {
     });
   }
 
+  /** Étape 2 : finance un jalon sans tiers. Renvoie l’identifiant émis par ClaimPay, pas le hash. */
   async createAgreement(provider: string, description: string, amount: string): Promise<bigint> {
     return this.write(async (context) => {
       const recipient = address(provider);
@@ -206,6 +215,7 @@ export class ClaimPayService {
     });
   }
 
+  /** Étape 3 : déclare la livraison sans payer. Suite V1 : approveMilestone ; en cas de litige, disputeMilestone existe uniquement côté contrat. */
   async submitMilestone(id: string | bigint, index = 0): Promise<void> {
     return this.write(async (context) => {
       const agreement = await this.getAgreement(context, agreementId(id));
@@ -217,6 +227,7 @@ export class ClaimPayService {
     });
   }
 
+  /** Étape 4 : le client verse au prestataire le montant déjà déposé. Relire ensuite l’accord. */
   async approveMilestone(id: string | bigint, index = 0): Promise<void> {
     return this.write(async (context) => {
       const agreement = await this.getAgreement(context, agreementId(id));
@@ -228,6 +239,7 @@ export class ClaimPayService {
     });
   }
 
+  /** Revérifie la session et les contrats, demande la transaction puis contrôle le statut du reçu. */
   private async send(
     context: ConnectedContext,
     action: ClaimPayTransaction['action'],
@@ -256,6 +268,7 @@ export class ClaimPayService {
     return receipt;
   }
 
+  /** Attend le reçu ; un délai dépassé ne signifie pas que la transaction a échoué. */
   private async waitForReceipt(context: ConnectedContext, hash: string): Promise<TransactionReceipt> {
     const deadline = Date.now() + 120_000;
     while (Date.now() < deadline) {
@@ -267,6 +280,7 @@ export class ClaimPayService {
     throw new ClaimPayError('Confirmation en attente : vérifiez la transaction dans le portefeuille avant de réessayer.');
   }
 
+  /** Assemble l’en-tête et les jalons lus par indice sur la même instance de ClaimPay. */
   private async getAgreement(context: ConnectedContext, id: bigint): Promise<ClaimPayAgreement> {
     const [client, provider, arbiter, status, count] = await context.claimPay.getAgreement(id);
     this.assertActive(context.signal);
@@ -277,6 +291,7 @@ export class ClaimPayService {
     return { id, client, provider, arbiter, status: Number(status), milestones };
   }
 
+  /** Refuse l’action si l’indice, l’état de l’accord ou celui du jalon ne conviennent pas. */
   private requireMilestone(agreement: ClaimPayAgreement, index: number, status: number, action: string): void {
     if (!Number.isSafeInteger(index) || index < 0 || index >= agreement.milestones.length) {
       throw new ClaimPayError('Ce jalon est introuvable.');
@@ -286,20 +301,24 @@ export class ClaimPayService {
     }
   }
 
+  /** Vérifie que le compte dispose du montant en jetons, indépendamment du plafond autorisé. */
   private async requireBalance(context: ConnectedContext, amount: bigint): Promise<void> {
     if (await this.balance(context, context.session.account) < amount) {
       throw new ClaimPayError('Le solde en mUSDC est insuffisant.');
     }
   }
 
+  /** Interroge balanceOf sur le jeton configuré. */
   private balance(context: ConnectedContext, account: string): Promise<bigint> {
     return context.token.balanceOf(account);
   }
 
+  /** Interroge le plafond pour le couple compte actif–contrat ClaimPay. */
   private allowance(context: ConnectedContext): Promise<bigint> {
     return context.token.allowance(context.session.account, context.session.claimPayAddress);
   }
 
+  /** Utilise le déploiement du profil Sepolia ou lit la configuration du déploiement local. */
   private async loadConfig(): Promise<LocalConfig> {
     if (NETWORK.deployment) {
       return {
@@ -324,6 +343,7 @@ export class ClaimPayService {
     }
   }
 
+  /** Vérifie la présence des deux contrats, l’adresse du jeton associé et ses décimales. */
   private async verifyDeployment(context: ConnectedContext): Promise<void> {
     const { provider, claimPay, token, session } = context;
     const [claimPayCode, tokenCode] = await Promise.all([
@@ -339,11 +359,13 @@ export class ClaimPayService {
     }
   }
 
+  /** Recherche dans le navigateur un portefeuille compatible avec les appels et événements utilisés. */
   private injectedWallet(): Wallet | undefined {
     const wallet = (globalThis as typeof globalThis & { ethereum?: Wallet }).ethereum;
     return typeof wallet?.request === 'function' && typeof wallet.on === 'function' ? wallet : undefined;
   }
 
+  /** Associe les événements du portefeuille à l’invalidation de la session. */
   private bindWallet(): Wallet {
     const wallet = this.injectedWallet();
     this.providerDetectedState.set(Boolean(wallet));
@@ -358,6 +380,7 @@ export class ClaimPayService {
     return wallet;
   }
 
+  /** Abandonne les opérations liées à l’ancien compte ou réseau et efface la session. */
   private readonly invalidateSession = (): void => {
     this.cancellation.abort();
     this.cancellation = new AbortController();
@@ -365,17 +388,20 @@ export class ClaimPayService {
     this.sessionState.set(null);
   };
 
+  /** Compare le réseau annoncé par le portefeuille à celui du profil actif. */
   private async isTargetNetwork(wallet: Wallet): Promise<boolean> {
     const chainId: unknown = await wallet.request({ method: 'eth_chainId' });
     return typeof chainId === 'string' && /^0x[0-9a-f]+$/i.test(chainId) && BigInt(chainId) === BigInt(NETWORK.chainId);
   }
 
+  /** Interrompt le parcours si le portefeuille n’est pas sur le réseau attendu. */
   private async requireTargetNetwork(wallet: Wallet): Promise<void> {
     if (!(await this.isTargetNetwork(wallet))) {
       throw new ClaimPayError(`Sélectionnez le réseau ${NETWORK.label} (chaîne ${NETWORK.chainId}) dans votre portefeuille.`);
     }
   }
 
+  /** Vérifie que le portefeuille, le compte et le réseau correspondent encore à la session. */
   private async verifyWallet(context: ConnectedContext): Promise<void> {
     this.assertActive(context.signal);
     try {
@@ -391,10 +417,12 @@ export class ClaimPayService {
     this.assertActive(context.signal);
   }
 
+  /** Interrompt le traitement si la session a été invalidée. */
   private assertActive(signal: AbortSignal): void {
     if (signal.aborted) throw invalidated();
   }
 
+  /** Fait échouer l’attente si la session change ; ne révoque pas une transaction déjà envoyée. */
   private untilInvalidated<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
     return new Promise((resolve, reject) => {
       const abort = () => reject(invalidated());
@@ -404,6 +432,7 @@ export class ClaimPayService {
     });
   }
 
+  /** Encadre une opération avec le contrôle du portefeuille et de la durée de vie de la session. */
   private async read<T>(operation: (context: ConnectedContext) => Promise<T>): Promise<T> {
     try {
       const context = this.context;
@@ -417,6 +446,7 @@ export class ClaimPayService {
     }
   }
 
+  /** Empêche deux opérations exclusives simultanées et libère le verrou même en cas d’erreur. */
   private async exclusive<T>(operation: () => Promise<T>): Promise<T> {
     if (this.busy()) throw new ClaimPayError('Une opération est déjà en cours.');
     this.busyState.set(true);
@@ -429,15 +459,18 @@ export class ClaimPayService {
     }
   }
 
+  /** Combine contrôle de session et exclusion mutuelle pour une écriture. */
   private async write<T>(operation: (context: ConnectedContext) => Promise<T>): Promise<T> {
     return this.exclusive(() => this.read(operation));
   }
 }
 
+/** Construit le message demandant de reconnecter une session périmée. */
 function invalidated(): ClaimPayError {
   return new ClaimPayError('Le compte ou le réseau a changé. Reconnectez le portefeuille avant de continuer.');
 }
 
+/** Valide et normalise une adresse avant de la comparer aux rôles de l’accord. */
 function address(value: unknown): string {
   try {
     if (typeof value !== 'string') throw new Error();
@@ -447,11 +480,13 @@ function address(value: unknown): string {
   }
 }
 
+/** Extrait l’adresse active de la liste de comptes du portefeuille. */
 function firstAccount(accounts: unknown): string {
   if (!Array.isArray(accounts) || !accounts.length) throw new ClaimPayError('Aucun compte autorisé dans le portefeuille.');
   return address(accounts[0]);
 }
 
+/** Valide l’identifiant avant la lecture de l’accord. */
 function agreementId(value: string | bigint): bigint {
   if (typeof value === 'string' && !/^\d+$/.test(value.trim())) {
     throw new ClaimPayError('L’identifiant d’accord doit être un entier positif.');
@@ -461,6 +496,7 @@ function agreementId(value: string | bigint): bigint {
   return id;
 }
 
+/** Traduit les erreurs de l’application et du portefeuille en messages destinés à l’utilisateur. */
 function frenchError(error: unknown): ClaimPayError {
   if (error instanceof ClaimPayError) return error;
   if (isError(error, 'ACTION_REJECTED') || (error as { code?: number } | null)?.code === 4001) {
