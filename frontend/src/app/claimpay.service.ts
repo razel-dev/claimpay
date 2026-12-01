@@ -14,7 +14,7 @@ import {
 } from 'ethers';
 import claimPayAbi from '../contracts/abi/ClaimPay.json';
 
-const ANVIL_CHAIN_ID = 31337;
+import { NETWORK } from './network';
 const TOKEN_DECIMALS = 6;
 const ERC20_ABI = [
   'function decimals() view returns (uint8)',
@@ -93,6 +93,7 @@ export class ClaimPayService {
   private readonly transactionState = signal<ClaimPayTransaction | null>(null);
   private readonly providerDetectedState = signal(Boolean(this.injectedWallet()));
 
+  readonly network = NETWORK;
   readonly session = this.sessionState.asReadonly();
   readonly busy = this.busyState.asReadonly();
   readonly transaction = this.transactionState.asReadonly();
@@ -107,21 +108,21 @@ export class ClaimPayService {
     return this.exclusive(async () => {
       const wallet = this.bindWallet();
       this.invalidateSession();
-      if (!(await this.isAnvil(wallet))) {
+      if (!(await this.isTargetNetwork(wallet))) {
         try {
           await wallet.request({
-            method: 'wallet_switchEthereumChain', params: [{ chainId: toQuantity(ANVIL_CHAIN_ID) }],
+            method: 'wallet_switchEthereumChain', params: [{ chainId: toQuantity(NETWORK.chainId) }],
           });
         } catch (error) {
           if ((error as { code?: number } | null)?.code === 4902) {
-            throw new ClaimPayError('Ajoutez Anvil local dans le portefeuille (RPC http://127.0.0.1:8545, chaîne 31337), puis reconnectez-vous.');
+            throw new ClaimPayError(NETWORK.hint);
           }
           throw error;
         }
       }
       // La bascule acceptée peut avoir émis chainChanged et invalidé le signal précédent.
       const beforePrompt = this.cancellation.signal;
-      await this.requireAnvil(wallet);
+      await this.requireTargetNetwork(wallet);
       this.assertActive(beforePrompt);
       const accounts: unknown = await wallet.request({ method: 'eth_requestAccounts' });
       const cancellation = this.cancellation.signal;
@@ -136,7 +137,7 @@ export class ClaimPayService {
           }
           return wallet.request(request);
         },
-      }, ANVIL_CHAIN_ID, { cacheTimeout: -1, pollingInterval: 500 });
+      }, NETWORK.chainId, { cacheTimeout: -1, pollingInterval: 500 });
       const context: ConnectedContext = {
         session: { account, ...config },
         wallet,
@@ -240,7 +241,7 @@ export class ClaimPayService {
     const hash: string = await context.provider.send('eth_sendTransaction', [{
       from: context.session.account,
       to: await contract.getAddress(),
-      chainId: toQuantity(ANVIL_CHAIN_ID),
+      chainId: toQuantity(NETWORK.chainId),
       data: contract.interface.encodeFunctionData(method, args),
     }]);
     this.assertActive(context.signal);
@@ -249,7 +250,7 @@ export class ClaimPayService {
     this.assertActive(context.signal);
     if (receipt.status !== 1) {
       this.transactionState.set({ action, hash, status: 'failed' });
-      throw new ClaimPayError('La transaction a échoué sur Anvil.');
+      throw new ClaimPayError(`La transaction a échoué sur ${NETWORK.label}.`);
     }
     this.transactionState.set({ action, hash, status: 'confirmed' });
     return receipt;
@@ -300,17 +301,24 @@ export class ClaimPayService {
   }
 
   private async loadConfig(): Promise<LocalConfig> {
+    if (NETWORK.deployment) {
+      return {
+        chainId: NETWORK.chainId,
+        claimPayAddress: address(NETWORK.deployment.claimPayAddress),
+        tokenAddress: address(NETWORK.deployment.tokenAddress),
+      };
+    }
     try {
       const response = await fetch('claimpay.local.json', { cache: 'no-store' });
       if (!response.ok) throw new Error();
       const config = await response.json();
-      if (config.chainId !== ANVIL_CHAIN_ID) throw new Error();
+      if (config.chainId !== NETWORK.chainId) throw new Error();
       const claimPayAddress = address(config.claimPayAddress);
       const tokenAddress = address(config.tokenAddress);
       if (claimPayAddress === ZeroAddress || tokenAddress === ZeroAddress || claimPayAddress === tokenAddress) {
         throw new Error();
       }
-      return { chainId: ANVIL_CHAIN_ID, claimPayAddress, tokenAddress };
+      return { chainId: NETWORK.chainId, claimPayAddress, tokenAddress };
     } catch {
       throw new ClaimPayError('Configuration locale introuvable ou invalide (claimpay.local.json). Lancez le déploiement Anvil.');
     }
@@ -323,11 +331,11 @@ export class ClaimPayService {
       provider.getCode(session.tokenAddress),
     ]);
     if (claimPayCode === '0x' || tokenCode === '0x') {
-      throw new ClaimPayError('Contrats absents sur Anvil. Déployez-les à nouveau et reconnectez le portefeuille.');
+      throw new ClaimPayError(`Contrat absent sur ${NETWORK.label}. Vérifiez les adresses du déploiement.`);
     }
     const [paymentToken, decimals] = await Promise.all([claimPay.paymentToken(), token.decimals()]);
     if (getAddress(paymentToken) !== session.tokenAddress || decimals !== BigInt(TOKEN_DECIMALS)) {
-      throw new ClaimPayError('Le jeton déclaré par ClaimPay ou sa précision ne correspond pas à la configuration locale.');
+      throw new ClaimPayError('Le jeton déclaré par ClaimPay ou sa précision ne correspond pas à la configuration du réseau.');
     }
   }
 
@@ -357,14 +365,14 @@ export class ClaimPayService {
     this.sessionState.set(null);
   };
 
-  private async isAnvil(wallet: Wallet): Promise<boolean> {
+  private async isTargetNetwork(wallet: Wallet): Promise<boolean> {
     const chainId: unknown = await wallet.request({ method: 'eth_chainId' });
-    return typeof chainId === 'string' && /^0x[0-9a-f]+$/i.test(chainId) && BigInt(chainId) === BigInt(ANVIL_CHAIN_ID);
+    return typeof chainId === 'string' && /^0x[0-9a-f]+$/i.test(chainId) && BigInt(chainId) === BigInt(NETWORK.chainId);
   }
 
-  private async requireAnvil(wallet: Wallet): Promise<void> {
-    if (!(await this.isAnvil(wallet))) {
-      throw new ClaimPayError('Sélectionnez le réseau local Anvil (chaîne 31337) dans votre portefeuille.');
+  private async requireTargetNetwork(wallet: Wallet): Promise<void> {
+    if (!(await this.isTargetNetwork(wallet))) {
+      throw new ClaimPayError(`Sélectionnez le réseau ${NETWORK.label} (chaîne ${NETWORK.chainId}) dans votre portefeuille.`);
     }
   }
 
@@ -375,7 +383,7 @@ export class ClaimPayService {
       if (firstAccount(accounts) !== context.session.account || context.wallet !== this.injectedWallet()) {
         throw new ClaimPayError('Le compte du portefeuille a changé. Reconnectez-vous.');
       }
-      await this.requireAnvil(context.wallet);
+      await this.requireTargetNetwork(context.wallet);
     } catch (error) {
       if (!context.signal.aborted) this.invalidateSession();
       throw error;
@@ -399,7 +407,7 @@ export class ClaimPayService {
   private async read<T>(operation: (context: ConnectedContext) => Promise<T>): Promise<T> {
     try {
       const context = this.context;
-      if (!context) throw new ClaimPayError('Connectez le portefeuille à Anvil.');
+      if (!context) throw new ClaimPayError(`Connectez le portefeuille à ${NETWORK.label}.`);
       await this.untilInvalidated(context.signal, this.verifyWallet(context));
       const value = await this.untilInvalidated(context.signal, operation(context));
       this.assertActive(context.signal);
@@ -468,5 +476,5 @@ function frenchError(error: unknown): ClaimPayError {
   if (isError(error, 'TIMEOUT')) {
     return new ClaimPayError('Confirmation en attente : vérifiez la transaction dans le portefeuille avant de réessayer.');
   }
-  return new ClaimPayError('Opération impossible. Vérifiez que le portefeuille est connecté à votre instance Anvil.');
+  return new ClaimPayError(`Opération impossible. Vérifiez la connexion du portefeuille à ${NETWORK.label}.`);
 }

@@ -36,6 +36,13 @@
                 }
               ]
             },
+            "sepolia": {
+              "fileReplacements": [{
+                "replace": "src/app/network.ts",
+                "with": "src/app/network.sepolia.ts"
+              }],
+              "assets": [{ "glob": "**/*", "input": "public", "output": "/", "ignore": ["claimpay.local.json", ".claimpay.local.*"] }]
+            },
             "development": {
               "optimization": false,
               "sourceMap": true
@@ -46,6 +53,9 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "configurations": {
+            "sepolia": {
+              "buildTarget": "claimpay:build:development,sepolia"
+            },
             "development": {
               "buildTarget": "claimpay:build:development"
             }

@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "ng serve --host 127.0.0.1",
     "start": "ng serve --host 127.0.0.1",
+    "start:sepolia": "ng serve --configuration sepolia --host 127.0.0.1",
+    "build:sepolia": "ng build --configuration production,sepolia --output-path dist/claimpay-sepolia",
     "build": "ng build",
     "lint": "eslint src --max-warnings=0",
     "e2e:local": "node e2e/local-payment.mjs"

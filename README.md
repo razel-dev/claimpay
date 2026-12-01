@@ -53,7 +53,7 @@ Le front Angular importe ce JSON comme donnée statique. Deux points propres à 
 
 ClaimPay est actuellement en cours de développement.
 
-Le MVP sera d’abord testé localement, puis déployé sur le réseau de test Sepolia avec un frontend accessible publiquement.
+La démo fonctionne sur Anvil et dispose d’un [profil Angular pour les contrats déployés sur Sepolia](frontend/README.md#utiliser-le-déploiement-sepolia). Le lancement sur le poste et la publication du site sont deux étapes distinctes.
 
 ## Avertissement
 
