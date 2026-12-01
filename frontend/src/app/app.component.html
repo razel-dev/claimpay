@@ -6,7 +6,7 @@
         <rect width="36" height="36" rx="9" fill="#144e40"/><path d="M24 9h-8a9 9 0 0 0 0 18h4l4-5H16a4 4 0 0 1 0-8h4z" fill="#d8f29b"/><path d="m25 16 4 0-5 6h-4z" fill="#fff"/>
       </svg><span>ClaimPay</span>
     </a>
-    <span class="env"><i></i> Démonstration locale</span>
+    <span class="env"><i></i> {{ web3.network.title }}</span>
   </div>
 </header>
 <main id="workspace" class="workspace">
@@ -21,9 +21,9 @@
       <h2 id="wallet-title">{{ web3.session() ? 'Compte connecté' : 'Connecter un portefeuille' }}</h2>
       @if (web3.session(); as session) {
         <p class="wallet-account" data-testid="wallet-account">{{ session.account }}</p>
-        <p class="small">Chaîne locale : {{ session.chainId }}. Pour changer de rôle, changez de compte dans votre portefeuille.</p>
+        <p class="small">{{ web3.network.label }} : {{ session.chainId }}. Pour changer de rôle, changez de compte dans votre portefeuille.</p>
       } @else {
-        <p>Utilisez un compte de test. Seul le réseau local configuré est accepté.</p>
+        <p>Utilisez un compte de test. Réseau attendu : {{ web3.network.label }}.</p>
       }
     </div>
     @if (web3.session()) {

@@ -126,3 +126,6 @@ jobs:
             npx --no-install playwright-core install chromium
           fi
           npm run e2e:local
+          npm run build:sepolia
+          test ! -e dist/claimpay-sepolia/browser/claimpay.local.json
+          node e2e/sepolia.mjs

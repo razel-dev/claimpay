@@ -90,7 +90,7 @@ export class AppComponent {
   }
 
   private message(err: unknown): string {
-    return err instanceof Error ? err.message : 'Action impossible. Vérifiez le portefeuille et la connexion au réseau local.';
+    return err instanceof Error ? err.message : 'Action impossible. Vérifiez le portefeuille et la connexion au réseau de démonstration.';
   }
 
   private async run(job: () => Promise<void>): Promise<void> {

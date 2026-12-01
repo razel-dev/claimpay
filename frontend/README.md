@@ -1,4 +1,28 @@
-# Premier paiement local avec ClaimPay
+# Premier paiement avec ClaimPay
+
+## Utiliser le déploiement Sepolia
+
+Depuis `frontend/`, lancer `npm ci` puis `npm run start:sepolia`. Ouvrir
+l’URL imprimée par Angular et vérifier le bandeau **Démonstration Sepolia**.
+Le serveur tourne sur le poste, mais les lectures et transactions passent
+par le portefeuille sur Ethereum Sepolia (11155111). Anvil n’est pas requis.
+
+| Contrat | Adresse sur Sepolia |
+|---|---|
+| ClaimPay | `0x7224482e7c3A29b48BcE7e57aDEA2FF5fdeBF4C0` |
+| MockUSDC | `0xC60eb629Bd7796388acb32dEE34B746095A900a3` |
+
+Utiliser deux comptes de test distincts, jamais les clés publiques de
+développement Anvil. Le client a besoin de mUSDC de démonstration ; les
+deux comptes ont besoin de SepoliaETH pour leurs propres transactions.
+La connexion lit le code des contrats, le jeton déclaré et ses décimales ;
+elle ne crée pas d’accord et ne signe pas de paiement.
+
+`npm run build:sepolia` prépare les fichiers statiques dans
+`dist/claimpay-sepolia/browser/`, sans les publier. Les adresses Sepolia
+sont fixées à la compilation ; le fichier de déploiement local n’est pas distribué.
+
+## Utiliser Anvil
 
 Cette démonstration Angular utilise de vrais contrats **sur une blockchain locale de test** : MockUSDC (mUSDC, six décimales) et ClaimPay. Aucun jeton n’a de valeur. Le premier parcours crée un accord à un jalon sans tiers. Les règlements de litiges sont dans le contrat, pas encore dans l’interface de cette étape.
 
@@ -56,4 +80,6 @@ npx --no-install playwright-core install chromium
 npm run e2e:local
 ```
 
-Un Chrome déjà installé peut être utilisé via `CHROME_BIN` au lieu de la commande d’installation. Le front de cette étape refuse les réseaux autres que `31337` : il ne s’agit pas d’un déploiement Sepolia.
+Un Chrome déjà installé peut être utilisé via `CHROME_BIN`. Le profil local
+accepte uniquement Anvil (31337). Pour tester le profil Sepolia sans fonds ni
+RPC public : `npm run build:sepolia && node e2e/sepolia.mjs`.
