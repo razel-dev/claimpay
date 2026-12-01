@@ -1,6 +1,26 @@
 # ClaimPay
 
-ClaimPay est une application Web3 de paiement conditionnel par jalons. Elle permet à un client et à un prestataire de définir plusieurs étapes de réalisation, puis de déclencher progressivement les paiements après validation du travail effectué.
+ClaimPay part d’une question simple : comment un prestataire peut-il commencer une mission en sachant que l’argent est disponible, sans que le client ait à payer un travail qu’il n’a pas encore accepté ?
+
+## La philosophie de ClaimPay
+
+**Financer une mission et accepter une livraison sont deux décisions distinctes.** Prenons une maquette : le client réserve le montant convenu avant le début du travail. Le prestataire peut vérifier que le jalon est financé, puis soumettre sa livraison. La soumission seule ne déclenche pas le paiement : c’est la validation du client qui libère les fonds dans le parcours normal.
+
+La blockchain ne sait pas si la maquette répond au besoin. Ce jugement appartient aux personnes. Le rôle de ClaimPay est plus précis : rendre visible l’engagement financier, conserver la trace des décisions et appliquer la règle de paiement convenue.
+
+À terme, l’ambition est de rendre ce mécanisme aussi simple à utiliser pour une mission en plusieurs étapes que pour une seule livraison : chacun doit pouvoir comprendre ce qui est financé, ce qui reste à valider et ce qui se passe en cas de désaccord. Le contrat prend déjà en charge plusieurs jalons et le règlement des litiges ; la première interface se concentre sur un seul jalon, sans tiers, de sa création à son paiement.
+
+## Voir la démonstration
+
+[Ouvrir ClaimPay sur Sepolia](https://effortless-twilight-ab9353.netlify.app). L’accueil est public. La démonstration utilise des mUSDC de test sans valeur réelle.
+
+1. Connecter un portefeuille de test sur **Sepolia** (identifiant réseau : `11155111`).
+2. Dans **Suivre un accord**, saisir **1** et cliquer sur **Charger**.
+3. Vérifier le résultat : accord **Terminé**, jalon **Livraison de la maquette** marqué **Payé**, montant **100 mUSDC**.
+
+Cette consultation ne crée pas d’accord et ne demande aucune transaction. Sans portefeuille, on peut aussi consulter directement la [transaction de paiement sur Sepolia Etherscan](https://sepolia.etherscan.io/tx/0x36646802b33f646a287fa312b386b5e241337c5b176bb51db06f7a832b0a2096).
+
+## Comment fonctionne le contrat ?
 
 **Les fonds sont déposés dans ClaimPay dès la création de l’accord.** Le client autorise d’abord ClaimPay à dépenser le jeton de paiement (`approve` sur le contrat du jeton). Puis `createAgreement` prélève le total des jalons. Autoriser ne déplace pas de fonds ; créer l’accord les place sous séquestre.
 
@@ -22,7 +42,7 @@ L’accord devient `Completed` lorsque tous les jalons sont payés ou remboursé
 
 ### Frontend
 
-Le [front Angular et TypeScript](frontend/README.md) permet de connecter deux comptes de test à Anvil pour financer, soumettre et payer un premier jalon. Le [guide de démo locale](frontend/README.md) décrit le démarrage et les soldes attendus. Le règlement des litiges existe dans le contrat mais n’est pas encore pilotable depuis cette première interface.
+Le [guide du frontend Angular et TypeScript](frontend/README.md) décrit les deux configurations : Anvil pour une démonstration locale et Sepolia pour interagir avec les contrats du réseau de test public.
 
 ### ABI de ClaimPay pour le front
 
@@ -51,9 +71,7 @@ Le front Angular importe ce JSON comme donnée statique. Deux points propres à 
 
 ## État du projet
 
-ClaimPay est actuellement en cours de développement.
-
-La démo fonctionne sur Anvil et dispose d’un [profil Angular pour les contrats déployés sur Sepolia](frontend/README.md#utiliser-le-déploiement-sepolia). Le lancement sur le poste et la publication du site sont deux étapes distinctes.
+Le parcours client–prestataire a été testé de bout en bout sur Sepolia : autorisation de 100 mUSDC, dépôt à la création de l’accord, soumission du jalon puis paiement. L’interface hébergée sur Netlify permet de relire cet accord terminé.
 
 ## Avertissement
 
