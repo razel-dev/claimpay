@@ -1,0 +1,120 @@
+<a class="skip" href="#workspace">Aller aux accords</a>
+<header class="bar">
+  <div class="bar-inner">
+    <a class="brand" href="#workspace" aria-label="ClaimPay, espace accords">
+      <svg class="brand-mark" width="34" height="34" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="9" fill="#144e40"/><path d="M24 9h-8a9 9 0 0 0 0 18h4l4-5H16a4 4 0 0 1 0-8h4z" fill="#d8f29b"/><path d="m25 16 4 0-5 6h-4z" fill="#fff"/>
+      </svg><span>ClaimPay</span>
+    </a>
+    <span class="env"><i></i> {{ web3.network.title }}</span>
+  </div>
+</header>
+<main id="workspace" class="workspace">
+  <div class="intro">
+    <p class="eyebrow">ESPACE ACCORDS</p>
+    <h1>Paiement par jalon</h1>
+    <p>Déposez les fonds d’une mission, puis réglez le prestataire après sa livraison.</p>
+  </div>
+  <section class="wallet" aria-labelledby="wallet-title">
+    <div>
+      <p class="kicker">PORTEFEUILLE <span class="sr-only">de démonstration</span></p>
+      <h2 id="wallet-title">{{ web3.session() ? 'Compte connecté' : 'Connecter un portefeuille' }}</h2>
+      @if (web3.session(); as session) {
+        <p class="wallet-account" data-testid="wallet-account">{{ session.account }}</p>
+        <p class="small">{{ web3.network.label }} : {{ session.chainId }}. Pour changer de rôle, changez de compte dans votre portefeuille.</p>
+      } @else {
+        <p>Utilisez un compte de test. Réseau attendu : {{ web3.network.label }}.</p>
+      }
+    </div>
+    @if (web3.session()) {
+      <span class="wallet-badge"><i></i> Connecté</span>
+    } @else {
+      <button type="button" class="wallet-button" data-testid="connect-wallet" (click)="connect()" [disabled]="busy()">Connecter le portefeuille</button>
+    }
+  </section>
+
+  <div class="notices" aria-live="polite">
+    @if (busy()) { <p class="notice pending" role="status">Opération en cours… Vérifiez votre portefeuille si une signature est demandée.</p> }
+    @if (feedback()) { <p class="notice ok" data-testid="feedback">{{ feedback() }}</p> }
+  </div>
+  @if (error()) { <div class="notice bad" data-testid="error" role="alert"><strong>Action non aboutie.</strong> {{ error() }}</div> }
+
+  <div class="columns">
+    <section class="panel" aria-labelledby="create-title">
+      <div class="section-head"><span class="number" aria-hidden="true">01</span><div><p class="eyebrow">CLIENT</p><h2 id="create-title">Créer un accord</h2></div></div>
+      <p class="sub">Un jalon, un prestataire, sans tiers. Le compte connecté sera le client.</p>
+      <form novalidate (submit)="$event.preventDefault(); create()">
+        <label for="provider">Adresse du prestataire</label>
+        <input #providerField id="provider" data-testid="provider-address" type="text" autocomplete="off" spellcheck="false"
+          placeholder="0x…" [value]="provider()" (input)="provider.set(providerField.value)" [disabled]="busy()"
+          [attr.aria-invalid]="provider() && !providerValid() ? 'true' : null" aria-describedby="provider-help">
+        <small id="provider-help">{{ provider() && !providerValid() ? 'Adresse attendue : 0x puis 40 caractères hexadécimaux, non nulle et distincte du client et du contrat.' : 'Le prestataire doit utiliser un autre compte que le client.' }}</small>
+
+        <label for="description">Description du jalon</label>
+        <input #descField id="description" data-testid="milestone-description" type="text" autocomplete="off"
+          placeholder="Ex. Livraison de la maquette" [value]="description()" (input)="description.set(descField.value)" [disabled]="busy()">
+        <label for="amount">Montant à déposer</label>
+        <div class="unit-field"><input #amountField id="amount" data-testid="milestone-amount" type="text" inputmode="decimal"
+          autocomplete="off" placeholder="0,00" [value]="amount()" (input)="amount.set(amountField.value)" [disabled]="busy()"
+          [attr.aria-invalid]="amount() && rawAmount() === null ? 'true' : null" aria-describedby="amount-help"><span>mUSDC</span></div>
+        <small id="amount-help">{{ amount() && rawAmount() === null ? 'Saisissez un montant positif, avec 6 décimales maximum.' : 'Jeton de test à 6 décimales, sans valeur réelle.' }}</small>
+        <div class="funding">
+          <p><strong>1. Autoriser le montant</strong><br><span>Autorise ClaimPay à prélever les jetons. Aucune somme ne part à cette étape.</span></p>
+          @if (web3.session() && allowance() !== null) { <p class="allowance" data-testid="allowance">Autorisation actuelle : {{ formatAmount(allowance()!) }} mUSDC</p> }
+          @if (lendingNote()) { <p class="small" role="status">{{ lendingNote() }}</p> }
+          <button type="button" class="secondary" data-testid="authorize-token" [disabled]="!web3.session() || !rawAmount() || busy() || enough()" (click)="authorize()">{{ enough() ? 'Montant déjà autorisé' : 'Autoriser le montant' }}</button>
+          <p><strong>2. Déposer et créer</strong><br><span>La seconde transaction transfère les fonds au contrat.</span></p>
+          <button type="submit" class="primary" data-testid="create-agreement" [disabled]="!web3.session() || !createReady() || busy()">Créer et financer l’accord</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="track-title">
+      <div class="section-head"><span class="number" aria-hidden="true">02</span><div><p class="eyebrow">CLIENT &amp; PRESTATAIRE</p><h2 id="track-title">Suivre un accord</h2></div></div>
+      <p class="sub">Consultez un accord à partir de son identifiant, quel que soit votre rôle.</p>
+      <form novalidate (submit)="$event.preventDefault(); load()">
+        <label for="lookup">Identifiant de l’accord</label>
+        <div class="lookup"><input #idField id="lookup" data-testid="agreement-id" type="text" inputmode="numeric"
+          placeholder="Ex. 1" [value]="lookupId()" (input)="lookupId.set(idField.value)" [disabled]="busy()">
+          <button class="secondary" type="submit" data-testid="load-agreement" [disabled]="!web3.session() || !validId() || busy()">Charger</button></div>
+      </form>
+      @if (readingNote()) { <p class="notice pending" role="status">{{ readingNote() }}</p> }
+      @if (agreement(); as a) {
+        <div class="detail">
+          <div class="record-title"><h3>Accord n° <span data-testid="loaded-agreement-id">{{ a.id }}</span></h3>
+            <span class="status" [class.final]="a.status === 1" data-testid="agreement-status">{{ agreementLabel(a.status) }}</span></div>
+          <dl class="roles">
+            <dt>Client</dt><dd>{{ a.client }}</dd>
+            <dt>Prestataire</dt><dd>{{ a.provider }}</dd>
+            <dt>Solde total du prestataire</dt><dd class="balance" data-testid="provider-balance">{{ providerBalance() === null ? 'Indisponible' : formatAmount(providerBalance()!) + ' mUSDC' }}</dd>
+          </dl>
+          @for (m of a.milestones; track $index) {
+            <article class="milestone">
+              <div class="record-title"><p class="eyebrow">JALON {{ $index + 1 }}</p>
+                <span class="status" [class.final]="m.status === 3 || m.status === 4" [attr.data-testid]="'milestone-status-' + $index">{{ milestoneLabel(m.status) }}</span></div>
+              <h4>{{ m.description }}</h4><p class="sum">{{ formatAmount(m.amount) }} <span>mUSDC</span></p>
+              @if (m.status === 0) {
+                @if (web3.isAccount(a.provider)) {
+                  <button class="primary" type="button" [attr.data-testid]="'submit-milestone-' + $index" [disabled]="busy()" (click)="act($index, 'submit')">Soumettre le jalon</button>
+                } @else { <p class="guide">Prochaine action : le prestataire soumet le jalon après livraison.</p> }
+              } @else if (m.status === 1) {
+                @if (web3.isAccount(a.client)) {
+                  <button class="primary" type="button" [attr.data-testid]="'approve-milestone-' + $index" [disabled]="busy()" (click)="act($index, 'pay')">Approuver et payer le prestataire</button>
+                } @else { <p class="guide">Prochaine action : le client peut approuver la livraison et payer.</p> }
+              } @else if (m.status === 3) { <p class="guide">Le montant de ce jalon a été versé au prestataire.</p> }
+              @else if (m.status === 4) { <p class="guide">Le montant de ce jalon a été remboursé au client.</p> }
+              @else if (m.status === 2) { <p class="guide">Jalon contesté. Son règlement n’est pas proposé dans cette première interface.</p> }
+            </article>
+          }
+        </div>
+      } @else {
+        <div class="empty"><p>Aucun accord affiché</p><span>Créez un accord ou chargez son identifiant pour voir ses jalons.</span></div>
+      }
+    </section>
+  </div>
+  @if (web3.transaction(); as tx) {
+    <section class="receipt" aria-labelledby="receipt-title"><h2 id="receipt-title">Dernière transaction</h2>
+      <p>{{ txLabel(tx.action) }} · {{ tx.status === 'confirmed' ? 'Confirmée' : tx.status === 'failed' ? 'Échouée' : 'Soumise' }}</p>
+      <code>{{ tx.hash }}</code></section>
+  }
+</main>

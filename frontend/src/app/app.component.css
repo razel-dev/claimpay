@@ -1,0 +1,99 @@
+:host {
+  --ink: #172f28;
+  --muted: #435f53;
+  --line: #c9d6ce;
+  --forest: #164f40;
+  --lime: #d7eea6;
+  background: #f4f6f0;
+  color: var(--ink);
+  display: block;
+  font: 400 1rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100vh;
+}
+:host *, :host *::before, :host *::after { box-sizing: border-box; }
+h1, h2, h3, h4, p { margin: 0; }
+.bar { background: #fff; border-bottom: 1px solid var(--line); }
+.bar-inner, .workspace { max-width: 1140px; margin-inline: auto; padding-inline: clamp(1rem, 4vw, 3rem); }
+.bar-inner { display: flex; justify-content: space-between; align-items: center; min-height: 4.2rem; gap: .75rem; }
+.brand { align-items: center; display: inline-flex; gap: .65rem; color: var(--ink); font-size: 1.45rem; font-weight: 740; letter-spacing: -.055em; text-decoration: none; }
+.brand-mark { flex: none; }
+.env, .wallet-badge { display: inline-flex; align-items: center; gap: .45rem; font-size: .875rem; font-weight: 600; }
+.env { color: var(--forest); }
+.env i, .wallet-badge i { width: .55rem; height: .55rem; display: inline-block; background: #6a983a; border-radius: 50%; }
+.workspace { padding-block: clamp(1.7rem, 4vw, 3.4rem) 4rem; }
+.intro { margin-bottom: 1.6rem; }
+.eyebrow, .kicker { font-size: .74rem; font-weight: 750; letter-spacing: .11em; line-height: 1.4; }
+.eyebrow { color: var(--muted); }
+h1 { font-size: clamp(2.1rem, 4.5vw, 3.1rem); letter-spacing: -.046em; line-height: 1.12; margin-block: .4rem .45rem; }
+h2 { font-size: clamp(1.25rem, 2.3vw, 1.55rem); line-height: 1.25; letter-spacing: -.028em; }
+.intro > p:last-of-type, .sub, .small, small { color: var(--muted); }
+.wallet { display: flex; justify-content: space-between; gap: 1rem; align-items: center; background: var(--forest); color: #fff; padding: 1.25rem clamp(1rem, 2.4vw, 1.65rem); border-radius: .85rem; }
+.wallet > div { min-width: 0; }
+.wallet p:not(.kicker) { color: #e2eee7; margin-top: .35rem; }
+.wallet .kicker { color: var(--lime); margin-bottom: .2rem; }
+.wallet-badge { background: #225e4d; color: #ecf7dd; padding: .45rem .8rem; border-radius: 3rem; }
+.wallet-badge i { background: #c5e983; }
+.wallet-account, .roles dd:not(.balance), .receipt code { font: 500 .91rem/1.55 ui-monospace, "Cascadia Code", Consolas, monospace; overflow-wrap: anywhere; }
+.columns { display: grid; grid-template-columns: 1fr 1.03fr; align-items: start; gap: 1.25rem; margin-top: 1.25rem; }
+.panel, .receipt { background: #fff; border: 1px solid var(--line); border-radius: .85rem; padding: clamp(1rem, 2.4vw, 1.65rem); min-width: 0; }
+.section-head, .record-title { display: flex; align-items: center; gap: .8rem; }
+.section-head h2 { margin-top: .15rem; }
+.number { font-variant-numeric: tabular-nums; font-weight: 700; border: 1px solid var(--line); color: var(--forest); border-radius: .68rem; background: #f0f4ec; width: 2.65rem; height: 2.65rem; display: grid; place-items: center; flex: none; }
+.sub { margin-block: .9rem 1rem; }
+label { font-weight: 640; display: block; margin: 1rem 0 .35rem; }
+input, button { font: inherit; }
+input { min-width: 0; width: 100%; height: 2.9rem; border: 1px solid #879e90; padding: .62rem .75rem; border-radius: .48rem; background: #fff; color: var(--ink); }
+input::placeholder { color: #617166; opacity: 1; }
+input[aria-invalid=true] { border-color: #963b32; }
+.small, small { font-size: .875rem; }
+small { display: block; margin-top: .3rem; }
+.unit-field { position: relative; }
+.unit-field input { padding-right: 5rem; }
+.unit-field span { position: absolute; right: .8rem; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted); font-weight: 650; }
+.funding, .detail { border-top: 1px solid var(--line); margin-top: 1.35rem; padding-top: 1.1rem; }
+.funding p > span { color: var(--muted); }
+.funding p:not(:first-child) { margin-top: 1rem; }
+.funding .allowance { color: var(--forest); font-weight: 640; font-size: .875rem; }
+button { border: 1px solid transparent; font-weight: 650; cursor: pointer; padding: .55rem .9rem; min-height: 2.8rem; border-radius: .5rem; line-height: 1.35; }
+button:hover:not(:disabled) { filter: brightness(.94); }
+button:disabled { cursor: not-allowed; background: #e8ece7; border-color: #cbd3ca; color: #57655b; }
+.primary { background: var(--forest); color: white; }
+.secondary { background: #fff; border-color: #75897c; color: var(--forest); }
+.wallet-button { background: var(--lime); color: #163c2d; flex-shrink: 0; }
+.funding button, .milestone button { margin-top: .65rem; }
+.lookup { display: flex; align-items: stretch; gap: .55rem; }
+.empty { margin-top: 1.4rem; padding: 1.3rem; border: 1px dashed #aebfb1; border-radius: .6rem; background: #f6f8f3; }
+.empty p { font-weight: 650; }
+.empty span, .guide { color: var(--muted); }
+.notice { margin-top: .75rem; padding: .65rem .85rem; border-radius: .4rem; border-left: 4px solid; overflow-wrap: anywhere; }
+.ok { background: #e4f2df; color: #194a26; }
+.pending { background: #fcf0cf; color: #644908; }
+.bad { background: #ffe9e4; color: #78291d; }
+.record-title { justify-content: space-between; flex-wrap: wrap; }
+.record-title h3 { font-size: 1.15rem; }
+.status { border-radius: 3rem; padding: .2rem .65rem; background: #e9ede8; color: #3f5648; font-size: .82rem; font-weight: 690; }
+.status.final { background: #e4f3d9; color: #345226; }
+.roles { margin-block: .8rem 1rem; }
+.roles dt { color: var(--muted); font-size: .875rem; margin-top: .6rem; }
+.roles dd { margin: .1rem 0; }
+.balance, .sum { font-weight: 700; }
+.milestone { background: #f5f8f0; border: 1px solid #d3ddcd; border-radius: .6rem; padding: .95rem; margin-top: .7rem; }
+h4 { margin-top: .5rem; overflow-wrap: anywhere; }
+.sum { margin-top: .12rem; font-size: 1.2rem; }
+.sum span { color: var(--muted); font-size: .88rem; }
+.guide { margin-top: .6rem; }
+.receipt { margin-top: 1rem; }
+.receipt h2 { font-size: 1.1rem; }
+.receipt p { margin-block: .35rem; }
+.skip:not(:focus), .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.skip:focus { position: fixed; top: .4rem; left: .4rem; z-index: 3; padding: .65rem; background: white; color: var(--ink); }
+:is(button,input,a):focus-visible { outline: 3px solid #2677ba; outline-offset: 3px; }
+@media (max-width: 780px) {
+  .columns { grid-template-columns: minmax(0,1fr); }
+  .wallet { align-items: flex-start; flex-wrap: wrap; }
+}
+@media (max-width: 380px) {
+  .env { font-size: .75rem; }
+  .workspace, .bar-inner { padding-inline: .75rem; }
+  .wallet-button { width: 100%; }
+}
